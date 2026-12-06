@@ -91,6 +91,9 @@
               This pad is pre-printed, so the letterhead below is not printed. It is kept in case you switch to plain paper.
             </p>
           }
+          @if (settings.hasDoctor()) {
+            <p class="note-info">Your doctor profile ({{ settings.doctor().name }}) is used for the name, degrees, designation and BMDC number on every pad. Edit it in Settings → Doctor. The fields below are used only if the profile is empty.</p>
+          }
           <div class="grid gap-2 sm:grid-cols-2">
             @for (f of [
               { k: 'doctorName', l: 'Doctor name' }, { k: 'qualifications', l: 'Degrees' },
@@ -142,7 +145,7 @@
       <div class="overflow-hidden rounded shadow-lg ring-1 ring-slate-200 dark:ring-slate-700"
            [style.width.px]="d.widthMm * 3.7795 * previewScale()" [style.height.px]="d.heightMm * 3.7795 * previewScale()">
         <div class="origin-top-left" [style.transform]="'scale(' + previewScale() + ')'">
-          <app-pad-sheet [pad]="d" [rx]="sampleRx" />
+          <app-pad-sheet [pad]="d" [rx]="sampleRx" [maxPages]="1" />
         </div>
       </div>
       <figcaption class="mt-2 text-center text-xs text-slate-500">

@@ -1,0 +1,191 @@
+@let s = settings.settings();
+@let pr = s.print;
+<header class="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
+  <h2 id="settings-title" class="text-lg font-semibold">Settings</h2>
+  <button type="button" class="icon-btn text-lg" (click)="closed.emit()" aria-label="Close settings">✕</button>
+</header>
+<nav class="flex gap-1 overflow-x-auto border-b border-border px-3" role="tablist" aria-label="Settings sections">
+  @for (t of tabs; track t.id) {
+    <button type="button" role="tab" class="tab" [class.tab-on]="tab() === t.id" [attr.aria-selected]="tab() === t.id"
+            [id]="'settings-tab-' + t.id" (click)="tab.set(t.id)">{{ t.label }}</button>
+  }
+</nav>
+
+<div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5" role="tabpanel" [attr.aria-labelledby]="'settings-tab-' + tab()">
+  @switch (tab()) {
+    @case ('doctor') {
+      <p class="hint">Your profile is separate from pads. It fills the letterhead on plain paper and the signature block on every pad.</p>
+      <div class="grid gap-2 sm:grid-cols-2">
+        @for (f of doctorFields; track f.k) {
+          <label><span class="label">{{ f.l }}</span>
+            <input class="field" [value]="s.doctor[f.k]" [placeholder]="f.ph" (input)="setDoctor(f.k, $event)" /></label>
+        }
+      </div>
+      <label class="flex items-start gap-2 text-sm">
+        <input type="checkbox" class="mt-0.5 size-4 accent-primary" [checked]="pr.doctorOnPreprinted"
+               (change)="settings.patchPrint({ doctorOnPreprinted: checked($event) })" />
+        <span>On <b>pre-printed</b> pads, print my name and BMDC number under the signature (the letterhead area stays blank).</span>
+      </label>
+    }
+
+    @case ('print') {
+      <div>
+        <span class="label">Printed labels &amp; footer language</span>
+        <div class="seg" role="group" aria-label="Print language">
+          <button type="button" [class.seg-on]="pr.lang === 'en'" [attr.aria-pressed]="pr.lang === 'en'" (click)="settings.patchPrint({ lang: 'en' })">English</button>
+          <button type="button" [class.seg-on]="pr.lang === 'bn'" [attr.aria-pressed]="pr.lang === 'bn'" (click)="settings.patchPrint({ lang: 'bn' })">বাংলা</button>
+        </div>
+        <p class="hint mt-1">Switches labels (নাম, বয়স, তারিখ…), dates, chips like “After meal → খাবারের পরে” and durations. Medicine names print as typed. Anything you type in Bangla prints with the bundled Noto Sans Bengali font.</p>
+      </div>
+      @for (o of [
+        { k: 'bnDigits', l: 'Use Bangla digits (১+০+১, ৫ দিন) when printing in Bangla' },
+        { k: 'showGeneric', l: 'Print the generic name next to brand names' },
+        { k: 'nextVisitInFooter', l: 'Print the next-visit date in the footer (plain paper; on pre-printed pads it goes under the advice)' },
+        { k: 'qr', l: 'Print a verification QR code next to the signature' }
+      ]; track o.k) {
+        <label class="flex items-start gap-2 text-sm">
+          <input type="checkbox" class="mt-0.5 size-4 accent-primary" [checked]="$any(pr)[o.k]" (change)="setFlag($any(o.k), $event)" />
+          <span>{{ o.l }}</span>
+        </label>
+      }
+      <p class="note-info">
+        <b>What the QR code proves:</b> it holds the Rx number, date, patient initials, your BMDC number and a short fingerprint (hash) of the
+        prescription. There is no server, so it can only be checked <b>on this device</b> (Backup &amp; verify tab) against the copy you saved.
+        It shows whether the printed details still match your record. It is <b>not</b> a digital signature and cannot prove who wrote it.
+      </p>
+      <div>
+        <span class="label">Prescription numbers</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <input class="field !w-28 font-mono uppercase" maxlength="6" [value]="s.counter.prefix" aria-label="Device code"
+                 (change)="settings.setPrefix(valueOf($event))" />
+          <span class="font-mono text-sm">-YYMMDD-NNN · last issued {{ s.counter.day ? s.counter.prefix + '-' + s.counter.day + '-' + (s.counter.seq + '').padStart(3, '0') : '—' }}</span>
+        </div>
+        <p class="hint mt-1">Each device gets its own code, and the counter restarts every day, so numbers never collide even when you use several devices. Use a different code on each device.</p>
+      </div>
+    }
+
+    @case ('signature') {
+      <p class="hint">Images are shrunk and compressed in your browser before saving (max ~200 kB each) and are printed above the signature line on the last page.</p>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" class="size-4 accent-primary" [checked]="removeWhite()" (change)="removeWhite.set(checked($event))" />
+        Remove the white paper background when uploading
+      </label>
+      @if (imageError()) { <p class="note-danger" role="alert">{{ imageError() }}</p> }
+      @if (imageBusy()) { <p class="hint" role="status">Processing image…</p> }
+      @for (kind of ['signature', 'stamp']; track kind) {
+        @let img = $any(settings.images())[kind];
+        <section class="rounded-lg border border-border p-3">
+          <h3 class="mb-2 font-semibold capitalize">{{ kind }}</h3>
+          <div class="flex flex-wrap items-center gap-3">
+            @if (img) {
+              <img [src]="img.dataUrl" [alt]="kind + ' preview'" class="h-16 max-w-[12rem] rounded border border-border bg-surface object-contain p-1" />
+              <span class="hint">{{ imageKb(img.dataUrl) }} kB</span>
+            }
+            <label class="btn cursor-pointer">
+              {{ img ? 'Replace' : 'Upload' }} {{ kind }}
+              <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" (change)="upload($any(kind), $event)" />
+            </label>
+            @if (img) { <button type="button" class="btn" (click)="settings.setImage($any(kind), null)">Remove</button> }
+          </div>
+          @if (img) {
+            <div class="mt-3 grid gap-3 sm:grid-cols-3">
+              <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" class="size-4 accent-primary" [checked]="img.enabled" (change)="settings.patchImage($any(kind), { enabled: checked($event) })" />
+                Print it
+              </label>
+              <label><span class="label">Width: {{ img.widthMm }} mm</span>
+                <input type="range" min="10" max="80" step="1" class="w-full accent-primary" [value]="img.widthMm" (input)="setImageWidth($any(kind), $event)" /></label>
+              <div><span class="label">Placement</span>
+                <div class="seg" role="group" [attr.aria-label]="kind + ' placement'">
+                  @for (a of ['left', 'center', 'right']; track a) {
+                    <button type="button" [class.seg-on]="img.align === a" [attr.aria-pressed]="img.align === a" (click)="setImageAlign($any(kind), $any(a))"
+                            [disabled]="kind === 'signature' && a !== 'right'">{{ a }}</button>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </section>
+      }
+    }
+
+    @case ('drugs') {
+      <p class="hint">
+        Brand ↔ generic suggestions come from the DGDA register of allopathic medicines for human use
+        ({{ drugs.count() ? drugs.count() + ' entries' : 'loaded when you first type a medicine' }}; public-domain BDMedData snapshot, Dec 2025).
+        Add brands that are missing — your entries are searched first and included in backups.
+      </p>
+      <form class="grid gap-2 sm:grid-cols-5" (submit)="$event.preventDefault(); addDrug()">
+        @for (f of [{ k: 'brand', l: 'Brand*' }, { k: 'generic', l: 'Generic*' }, { k: 'strength', l: 'Strength' }, { k: 'form', l: 'Form' }, { k: 'company', l: 'Company' }]; track f.k) {
+          <label><span class="label">{{ f.l }}</span>
+            <input class="field" [value]="$any(newDrug())[f.k]" (input)="patchDrug($any(f.k), $event)" /></label>
+        }
+        <button type="submit" class="btn btn-primary sm:col-span-5 justify-center" [disabled]="!newDrug().brand.trim() || !newDrug().generic.trim()">Add to my drugs</button>
+      </form>
+      <ul class="divide-y divide-border rounded-lg border border-border">
+        @for (d of drugs.custom(); track $index; let i = $index) {
+          <li class="flex items-center justify-between gap-2 px-3 py-2 text-sm">
+            <span><b>{{ d.brand }}</b> {{ d.strength }} {{ d.form }} — {{ d.generic }} <span class="text-muted-foreground">{{ d.company }}</span></span>
+            <button type="button" class="icon-btn hover:text-danger-foreground" (click)="drugs.removeCustom(i)" [attr.aria-label]="'Remove ' + d.brand">✕</button>
+          </li>
+        } @empty {
+          <li class="px-3 py-4 text-center text-sm text-muted-foreground">No custom drugs yet.</li>
+        }
+      </ul>
+    }
+
+    @case ('data') {
+      <section class="space-y-2">
+        <h3 class="font-semibold">Backup</h3>
+        <p class="hint">Everything lives only in this browser. Export a backup regularly, and to move to another device.</p>
+        <div class="flex items-center gap-2 text-sm">
+          <div class="h-2 w-40 overflow-hidden rounded bg-muted" role="progressbar" aria-label="Browser storage used"
+               [attr.aria-valuenow]="storagePct()" aria-valuemin="0" aria-valuemax="100">
+            <div class="h-full bg-primary" [style.width.%]="storagePct()"></div>
+          </div>
+          <span>{{ (storageUsed() / 1024) | number: '1.0-0' }} kB used of ~5 MB</span>
+        </div>
+        <button type="button" class="btn btn-primary" id="export-backup" (click)="exportBackup()">⬇ Export backup (JSON)</button>
+        @if (exported()) { <p class="hint" role="status">Saved {{ exported() }}</p> }
+      </section>
+      <section class="space-y-2">
+        <h3 class="font-semibold">Import</h3>
+        <label class="btn cursor-pointer">⬆ Choose backup file…
+          <input id="import-backup" type="file" accept="application/json,.json" class="sr-only" (change)="chooseFile($event)" />
+        </label>
+        @for (e of importErrors(); track e) { <p class="note-danger" role="alert">{{ e }}</p> }
+        @for (w of importWarnings(); track w) { <p class="note-warn">{{ w }}</p> }
+        @if (pending(); as p) {
+          <div class="rounded-lg border border-border p-3 text-sm" role="status">
+            <p>Backup from {{ p.summary.exportedAt ? (p.summary.exportedAt | date: 'medium') : 'unknown date' }}:
+              {{ p.summary.pads }} pad(s), {{ p.summary.history }} prescription(s), {{ p.summary.templates }} template(s),
+              {{ p.summary.customDrugs }} custom drug(s), {{ p.summary.images }} image(s).</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary" id="import-merge" (click)="applyImport('merge')">Merge (keep both)</button>
+              <button type="button" class="btn" id="import-replace" (click)="applyImport('replace')">Replace everything</button>
+              <button type="button" class="btn" (click)="pending.set(null)">Cancel</button>
+            </div>
+            <p class="hint mt-2">Merge keeps your current draft and settings and adds anything new. Replace overwrites all data here — export first if unsure.</p>
+          </div>
+        }
+        @if (importDone()) { <p class="note-info" role="status">{{ importDone() }}</p> }
+      </section>
+      <section class="space-y-2">
+        <h3 class="font-semibold">Verify a QR code</h3>
+        <p class="hint">Paste the text from a scanned prescription QR. It is checked against prescriptions saved on this device only.</p>
+        <div class="flex gap-2">
+          <input class="field font-mono text-xs" placeholder="RX1|…" [value]="verifyText()" (input)="verifyText.set(valueOf($event))" aria-label="QR text" />
+          <button type="button" class="btn" (click)="verify()">Check</button>
+        </div>
+        @if (verifyResult(); as v) {
+          @switch (v.status) {
+            @case ('match') { <p class="note-info" role="status">✔ Matches {{ v.rx.rxNo }} for {{ v.rx.patient.name }} ({{ v.rx.date }}) saved on this device.</p> }
+            @case ('changed') { <p class="note-danger" role="status">✖ {{ v.rx.rxNo }} exists here, but its saved content differs from what was printed.</p> }
+            @case ('unknown') { <p class="note-warn" role="status">No prescription with this number is saved on this device.</p> }
+            @default { <p class="note-warn" role="status">This is not a Prescription Pad QR code.</p> }
+          }
+        }
+      </section>
+    }
+  }
+</div>
