@@ -2,6 +2,42 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------- Theme tokens (RGB channels so Tailwind opacity modifiers work) ---------- */
+@layer base {
+  :root {
+    --background: 241 245 249;
+    --foreground: 15 23 42;
+    --surface: 255 255 255;
+    --muted: 241 245 249;
+    --muted-foreground: 71 85 105;
+    --border: 226 232 240;
+    --primary: 13 148 136;
+    --primary-foreground: 255 255 255;
+    --warning: 254 243 199;
+    --warning-foreground: 120 53 15;
+    --danger: 254 226 226;
+    --danger-foreground: 153 27 27;
+    --info: 224 242 254;
+    --info-foreground: 12 74 110;
+  }
+  .dark {
+    --background: 15 23 42;
+    --foreground: 241 245 249;
+    --surface: 15 23 42;
+    --muted: 30 41 59;
+    --muted-foreground: 148 163 184;
+    --border: 51 65 85;
+    --primary: 45 212 191;
+    --primary-foreground: 4 47 46;
+    --warning: 69 26 3;
+    --warning-foreground: 253 230 138;
+    --danger: 69 10 10;
+    --danger-foreground: 254 202 202;
+    --info: 8 47 73;
+    --info-foreground: 186 230 253;
+  }
+}
+
 /* ---------- Design system ---------- */
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
@@ -42,6 +78,10 @@
   .preset-on { @apply border-teal-600 bg-teal-50 ring-1 ring-teal-600 dark:bg-teal-900/30; }
   .med-row { @apply rounded-lg border border-transparent p-1.5 transition; }
   .med-row-active { @apply border-teal-200 bg-teal-50/60 dark:border-teal-800 dark:bg-teal-900/20; }
+  .note-warn { @apply rounded-md bg-warning px-3 py-2 text-sm text-warning-foreground; }
+  .note-danger { @apply rounded-md bg-danger px-3 py-2 text-sm text-danger-foreground; }
+  .note-info { @apply rounded-md bg-info px-3 py-2 text-sm text-info-foreground; }
+  .hint { @apply text-xs text-muted-foreground; }
   .kbd { @apply ml-1 rounded border border-slate-300 bg-slate-50 px-1 font-mono text-[0.7rem] text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300; }
 }
 
@@ -49,13 +89,25 @@
 .guide-zone { outline: 1px dashed rgb(20 184 166 / 0.45); outline-offset: -1px; }
 .guide-preprinted { background: repeating-linear-gradient(135deg, rgb(148 163 184 / 0.12) 0 6px, transparent 6px 12px); }
 
+/* ---------- Printed sheet ---------- */
+/* Self-hosted Noto Sans Bengali covers only the Bangla range (unicode-range), so Latin text keeps the system font. */
+.rx-type { font-family: 'Noto Sans Bengali', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Arial, sans-serif; }
+.rx-type .font-serif { font-family: Georgia, 'Times New Roman', serif; }
+/* Off-screen copy used to measure block heights for pagination. */
+.rx-measure { position: absolute; left: -100000px; top: 0; visibility: hidden; pointer-events: none; contain: layout style; }
+@media screen { .rx-pages > .rx-sheet + .rx-sheet { margin-top: 24px; } }
+
 /* ---------- Printing ---------- */
-.print-root { display: none; }
+/* Kept laid out (but invisible, off-screen) on screen so it can be measured and exported to PDF. */
+.print-root { position: fixed; left: -100000px; top: 0; visibility: hidden; pointer-events: none; }
+.print-root.capturing { visibility: visible; }
 
 @media print {
   html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
   .app-root { display: none !important; }
-  .print-root { display: block; }
-  .print-root .rx-sheet { box-shadow: none; page-break-after: avoid; break-after: avoid; }
+  .print-root { position: static; visibility: visible; }
+  .rx-measure { display: none !important; }
+  .print-root .rx-sheet { box-shadow: none; break-after: page; page-break-after: always; }
+  .print-root .rx-sheet:last-child { break-after: auto; page-break-after: auto; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
