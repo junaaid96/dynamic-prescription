@@ -14,7 +14,7 @@ There is no backend and no account. Pads, drafts, templates and history are stor
 
 > Live demo: **https://dynamic-prescription.vercel.app** (all names in the screenshots are demo data)
 
-![Editor with live print preview](docs/screenshots/1-editor-preview.png)
+![Editor with vitals, allergy and live print preview](docs/screenshots/1-editor-vitals-allergy.png)
 
 ## Features
 
@@ -65,11 +65,45 @@ There is no backend and no account. Pads, drafts, templates and history are stor
 
 ## Screenshots
 
-| Pad setup: paper size | Pad setup: layout zones |
+All screenshots were taken on the live site with made-up demo data (a 2-year-old, 10.4 kg, with an allergy, seven medicines and eight investigations).
+
+**Writing**
+
+| Medicine units, routes, chips and the dose helper (a brand picked from the drug list fills the generic) | Duplicate-ingredient warning |
 | --- | --- |
-| ![Paper size](docs/screenshots/2-pad-setup.png) | ![Layout zones](docs/screenshots/3-layout-zones.png) |
-| **Calibration print** | **Keyboard shortcuts** |
-| ![Calibration](docs/screenshots/4-calibration.png) | ![Shortcuts](docs/screenshots/5-keyboard-shortcuts.png) |
+| ![Medicines with dose helper](docs/screenshots/2-medicines-dose-helper.png) | ![Warnings](docs/screenshots/3-warnings.png) |
+
+| Your own drugs, added next to the 32,825-product database |
+| --- |
+| ![Drug database](docs/screenshots/4-drug-database.png) |
+
+**A long prescription on two pages**
+
+![Editor and a two-page preview](docs/screenshots/5-two-page-preview.png)
+
+| Printed output on A5: header, patient line, allergy and footer repeat on page 2 | Printed output on A4, in Bangla |
+| --- | --- |
+| ![Two-page A5 print](docs/screenshots/15-print-two-pages-a5.png) | ![Bangla A4 print](docs/screenshots/6-bangla-print-a4.png) |
+
+**Settings**
+
+| Doctor profile | Signature and stamp |
+| --- | --- |
+| ![Doctor profile](docs/screenshots/7-doctor-profile.png) | ![Signature and stamp](docs/screenshots/8-signature-stamp.png) |
+| **Language, QR and prescription numbers** | **QR verification (same device)** |
+| ![Print and language](docs/screenshots/9-print-language-qr.png) | ![QR verify](docs/screenshots/10-qr-verify.png) |
+
+| Backup, import (merge or replace) and QR check |
+| --- |
+| ![Backup and restore](docs/screenshots/11-backup-restore.png) |
+
+**Pad setup**
+
+| Paper size | Layout zones |
+| --- | --- |
+| ![Paper size](docs/screenshots/12-pad-setup.png) | ![Layout zones](docs/screenshots/13-layout-zones.png) |
+| **Calibration print** | |
+| ![Calibration](docs/screenshots/14-calibration.png) | |
 
 ## Tech stack
 
