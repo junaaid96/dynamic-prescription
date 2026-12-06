@@ -1,17 +1,25 @@
-import { Injectable, computed, effect, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { newId } from './pad.model';
+import { KEYS, runMigrations, upgradeRx, upgradeTemplate } from './migrate';
 import {
-  Medicine, Patient, Prescription, RxTemplate, STARTER_DRUGS, emptyMedicine, emptyRx, isBlank,
+  Investigation, Medicine, Patient, Prescription, RxTemplate, STARTER_DRUGS, Vitals, emptyInvestigation, emptyMedicine,
+  emptyRx, emptyVitals, isBlank,
 } from './rx.model';
+import { SettingsStore } from './settings.store';
 import { readJson, writeJson } from './storage';
 
-const DRAFT_KEY = 'rx.draft.v2';
-const TEMPLATES_KEY = 'rx.templates.v2';
-const HISTORY_KEY = 'rx.history.v2';
-const USAGE_KEY = 'rx.drugUsage.v2';
-const HISTORY_LIMIT = 50;
+const HISTORY_LIMIT = 100;
 
-export type TextField = 'complaints' | 'history' | 'examination' | 'investigations' | 'diagnosis' | 'advice' | 'followUp' | 'date';
+export type TextField = 'complaints' | 'history' | 'examination' | 'diagnosis' | 'advice' | 'otherInstructions'
+  | 'followUp' | 'date' | 'allergies' | 'nextVisit';
+
+export type Usage = Record<string, { count: number; last: Partial<Omit<Medicine, 'id' | 'name'>> }>;
+
+function loadList<T>(v3: string, v2: string, map: (x: unknown) => T | null): T[] {
+  const cur = readJson<unknown[] | null>(v3, null);
+  const src = Array.isArray(cur) ? cur : readJson<unknown[]>(v2, []);
+  return (Array.isArray(src) ? src : []).map(map).filter((x): x is T => x != null);
+}
 
 /**
  * The prescription being written plus everything that makes the next one
@@ -19,13 +27,14 @@ export type TextField = 'complaints' | 'history' | 'examination' | 'investigatio
  */
 @Injectable({ providedIn: 'root' })
 export class RxStore {
+  private readonly settings = inject(SettingsStore);
+  private readonly schema = runMigrations();
+
   readonly rx = signal<Prescription>(this.loadDraft());
-  readonly templates = signal<RxTemplate[]>(readJson<RxTemplate[]>(TEMPLATES_KEY, []));
-  readonly history = signal<Prescription[]>(readJson<Prescription[]>(HISTORY_KEY, []));
+  readonly templates = signal<RxTemplate[]>(loadList(KEYS.templates, 'rx.templates.v2', upgradeTemplate));
+  readonly history = signal<Prescription[]>(loadList(KEYS.history, 'rx.history.v2', upgradeRx));
   /** How often each medicine line was used, with its last dose so it can be pre-filled. */
-  readonly usage = signal<Record<string, { count: number; last: Omit<Medicine, 'id' | 'name'> }>>(
-    readJson(USAGE_KEY, {}),
-  );
+  readonly usage = signal<Usage>(readJson(KEYS.usage, {}));
   readonly lastSaved = signal<number | null>(null);
 
   /** Favourites first (most used), then the starter list. */
@@ -44,19 +53,27 @@ export class RxStore {
   );
 
   constructor() {
-    // Auto-save the draft on every change (debounced by the browser's own batching is enough here).
+    if (!this.rx().rxNo) this.rx.update((rx) => ({ ...rx, rxNo: this.issueNo(rx.date) }));
     effect(() => {
-      writeJson(DRAFT_KEY, this.rx());
+      writeJson(KEYS.draft, this.rx());
       this.lastSaved.set(Date.now());
     });
-    effect(() => writeJson(TEMPLATES_KEY, this.templates()));
-    effect(() => writeJson(HISTORY_KEY, this.history()));
-    effect(() => writeJson(USAGE_KEY, this.usage()));
+    effect(() => writeJson(KEYS.templates, this.templates()));
+    effect(() => writeJson(KEYS.history, this.history()));
+    effect(() => writeJson(KEYS.usage, this.usage()));
+  }
+
+  get schemaVersion(): number {
+    return this.schema;
+  }
+
+  private issueNo(date: string): string {
+    return this.settings.issueRxNo(date, this.history().map((h) => h.rxNo));
   }
 
   private loadDraft(): Prescription {
-    const d = readJson<Prescription | null>(DRAFT_KEY, null);
-    return d && d.patient && Array.isArray(d.medicines) ? { ...emptyRx(), ...d } : emptyRx();
+    const d = readJson<unknown>(KEYS.draft, null) ?? readJson<unknown>('rx.draft.v2', null);
+    return d && typeof d === 'object' ? upgradeRx(d) : emptyRx();
   }
 
   private touch(fn: (rx: Prescription) => Prescription): void {
@@ -67,13 +84,37 @@ export class RxStore {
     this.touch((rx) => ({ ...rx, [field]: value }));
   }
 
+  setNkda(value: boolean): void {
+    this.touch((rx) => ({ ...rx, nkda: value, allergies: value ? '' : rx.allergies }));
+  }
+
   setPatient<K extends keyof Patient>(key: K, value: Patient[K]): void {
     this.touch((rx) => ({ ...rx, patient: { ...rx.patient, [key]: value } }));
   }
 
-  addMedicine(name = ''): Medicine {
+  setVital<K extends keyof Vitals>(key: K, value: Vitals[K]): void {
+    this.touch((rx) => ({ ...rx, vitals: { ...emptyVitals(), ...rx.vitals, [key]: value } }));
+  }
+
+  // ---- Investigations ----
+  addInvestigation(name = '', instruction = ''): Investigation {
+    const inv = emptyInvestigation({ name, instruction });
+    this.touch((rx) => ({ ...rx, investigations: [...rx.investigations, inv] }));
+    return inv;
+  }
+
+  updateInvestigation(id: string, patch: Partial<Investigation>): void {
+    this.touch((rx) => ({ ...rx, investigations: rx.investigations.map((i) => (i.id === id ? { ...i, ...patch } : i)) }));
+  }
+
+  removeInvestigation(id: string): void {
+    this.touch((rx) => ({ ...rx, investigations: rx.investigations.filter((i) => i.id !== id) }));
+  }
+
+  // ---- Medicines ----
+  addMedicine(name = '', extra: Partial<Medicine> = {}): Medicine {
     const known = this.usage()[name]?.last;
-    const med = emptyMedicine({ name, ...(known ?? {}) });
+    const med = emptyMedicine({ name, ...(known ?? {}), ...extra });
     this.touch((rx) => ({ ...rx, medicines: [...rx.medicines, med] }));
     return med;
   }
@@ -88,6 +129,14 @@ export class RxStore {
     this.touch((rx) => ({
       ...rx,
       medicines: rx.medicines.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+    }));
+  }
+
+  toggleChip(id: string, chip: string): void {
+    this.touch((rx) => ({
+      ...rx,
+      medicines: rx.medicines.map((m) =>
+        m.id !== id ? m : { ...m, chips: m.chips.includes(chip) ? m.chips.filter((c) => c !== chip) : [...m.chips, chip] }),
     }));
   }
 
@@ -109,7 +158,8 @@ export class RxStore {
   /** Start a fresh prescription; the current one goes to history if it has content. */
   newRx(): void {
     this.archive();
-    this.rx.set(emptyRx());
+    const rx = emptyRx();
+    this.rx.set({ ...rx, rxNo: this.issueNo(rx.date) });
   }
 
   /** Called after printing: remember the prescription and learn medicine habits. */
@@ -124,7 +174,10 @@ export class RxStore {
         if (!name) continue;
         next[name] = {
           count: (next[name]?.count ?? 0) + 1,
-          last: { dose: m.dose, timing: m.timing, duration: m.duration, note: m.note },
+          last: {
+            generic: m.generic, qty: m.qty, unit: m.unit, route: m.route, dose: m.dose, timing: m.timing,
+            duration: m.duration, chips: [...m.chips], note: m.note,
+          },
         };
       }
       return next;
@@ -133,19 +186,25 @@ export class RxStore {
 
   open(rx: Prescription): void {
     this.archive();
-    this.rx.set(structuredClone(rx));
+    this.rx.set(upgradeRx(structuredClone(rx)));
   }
 
-  /** Re-use a past prescription for a follow-up visit (same patient, new date). */
+  /** Re-use a past prescription for a follow-up visit (same patient, new date and number). */
   repeat(rx: Prescription): void {
     this.archive();
-    const copy = structuredClone(rx);
+    const copy = upgradeRx(structuredClone(rx));
+    const fresh = emptyRx();
     this.rx.set({
-      ...emptyRx(),
+      ...fresh,
+      rxNo: this.issueNo(fresh.date),
       patient: copy.patient,
+      vitals: { ...emptyVitals(), heightCm: copy.vitals.heightCm },
+      allergies: copy.allergies,
+      nkda: copy.nkda,
       diagnosis: copy.diagnosis,
       medicines: copy.medicines.map((m) => ({ ...m, id: newId('med') })),
       advice: copy.advice,
+      otherInstructions: copy.otherInstructions,
     });
   }
 
@@ -157,17 +216,18 @@ export class RxStore {
       data: {
         complaints: rx.complaints,
         examination: rx.examination,
-        investigations: rx.investigations,
+        investigations: rx.investigations.map((i) => ({ ...i })),
         diagnosis: rx.diagnosis,
-        medicines: rx.medicines.map((m) => ({ ...m })),
+        medicines: rx.medicines.map((m) => ({ ...m, chips: [...m.chips] })),
         advice: rx.advice,
+        otherInstructions: rx.otherInstructions,
       },
     };
     this.templates.update((t) => [tpl, ...t]);
     return tpl;
   }
 
-  /** Merge a template in: text is appended, medicines are added (no duplicates). */
+  /** Merge a template in: text is appended, medicines/investigations are added (no duplicates). */
   applyTemplate(tpl: RxTemplate): void {
     const join = (a: string, b: string) => (a.trim() && b.trim() ? `${a.trim()}\n${b.trim()}` : a || b);
     this.touch((rx) => {
@@ -175,13 +235,18 @@ export class RxStore {
       const add = tpl.data.medicines
         .filter((m) => !have.has(m.name.trim().toLowerCase()))
         .map((m) => ({ ...m, id: newId('med') }));
+      const haveInv = new Set(rx.investigations.map((i) => i.name.trim().toLowerCase()));
+      const addInv = (tpl.data.investigations ?? [])
+        .filter((i) => !haveInv.has(i.name.trim().toLowerCase()))
+        .map((i) => ({ ...i, id: newId('inv') }));
       return {
         ...rx,
         complaints: join(rx.complaints, tpl.data.complaints),
         examination: join(rx.examination, tpl.data.examination),
-        investigations: join(rx.investigations, tpl.data.investigations),
+        investigations: [...rx.investigations.filter((i) => i.name.trim()), ...addInv],
         diagnosis: join(rx.diagnosis, tpl.data.diagnosis),
         advice: join(rx.advice, tpl.data.advice),
+        otherInstructions: join(rx.otherInstructions, tpl.data.otherInstructions ?? ''),
         medicines: [...rx.medicines.filter((m) => m.name.trim()), ...add],
       };
     });
@@ -189,5 +254,13 @@ export class RxStore {
 
   deleteTemplate(id: string): void {
     this.templates.update((t) => t.filter((x) => x.id !== id));
+  }
+
+  /** Used by backup import. */
+  replaceAll(data: { draft?: Prescription; history?: Prescription[]; templates?: RxTemplate[]; usage?: Usage }): void {
+    if (data.draft) this.rx.set(upgradeRx(data.draft));
+    if (data.history) this.history.set(data.history.map(upgradeRx).slice(0, HISTORY_LIMIT));
+    if (data.templates) this.templates.set(data.templates.map(upgradeTemplate).filter((t): t is RxTemplate => !!t));
+    if (data.usage) this.usage.set(data.usage);
   }
 }
