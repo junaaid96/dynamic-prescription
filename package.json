@@ -27,7 +27,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "lint": "ng lint"
   },
   "private": true,
   "packageManager": "npm@10.9.9",
@@ -40,6 +41,10 @@
     "@angular/core": "^22.3.0",
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
+    "@fontsource/noto-sans-bengali": "^5.3.1",
+    "html-to-image": "^1.11.13",
+    "jspdf": "^4.2.1",
+    "qrcode-generator": "^2.0.4",
     "rxjs": "~7.8.2",
     "tslib": "^2.9.1"
   },
@@ -47,11 +52,15 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "@eslint/js": "^9.39.5",
+    "angular-eslint": "^22.8.0",
     "autoprefixer": "^10.7.1",
+    "eslint": "^9.39.5",
     "jsdom": "^30.0.0",
     "postcss": "^8.5.34",
     "tailwindcss": "^3.4.17",
     "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"
   }
 }

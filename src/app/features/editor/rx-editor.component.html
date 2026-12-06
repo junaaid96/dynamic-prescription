@@ -14,30 +14,95 @@
         <span class="label">Date</span>
         <input type="date" class="field" [value]="rx.date" (input)="setField('date', $event)" />
       </label>
+      <label class="col-span-3 sm:col-span-2">
+        <span class="label">Date of birth</span>
+        <input type="date" class="field" [value]="rx.patient.dob" [max]="rx.date" (input)="setPatient('dob', $event)"
+               [attr.aria-invalid]="dobInvalid()" aria-describedby="age-hint" />
+      </label>
       <label class="col-span-3 sm:col-span-1">
         <span class="label">Age</span>
-        <input class="field" [value]="rx.patient.age" (input)="setPatient('age', $event)" placeholder="32 y" />
+        <input class="field" [value]="calcAge() || rx.patient.age" [readonly]="!!calcAge()"
+               [class.bg-muted]="!!calcAge()" (input)="setPatient('age', $event)" placeholder="2 y"
+               [title]="calcAge() ? 'Calculated from date of birth' : 'Type the age, or enter a date of birth'" />
       </label>
-      <label class="col-span-2 sm:col-span-1">
+      <label class="col-span-3 sm:col-span-1">
         <span class="label">Sex</span>
         <select class="field" [value]="rx.patient.sex" (change)="setPatient('sex', $event)">
           <option value="">–</option><option value="M">Male</option>
           <option value="F">Female</option><option value="O">Other</option>
         </select>
       </label>
-      <label class="col-span-2 sm:col-span-1">
-        <span class="label">Weight</span>
-        <input class="field" [value]="rx.patient.weight" (input)="setPatient('weight', $event)" placeholder="60 kg" />
-      </label>
-      <label class="col-span-2 sm:col-span-1">
-        <span class="label">Patient ID</span>
+      <label class="col-span-3 sm:col-span-2">
+        <span class="label">Patient / hospital ID</span>
         <input class="field" [value]="rx.patient.id" (input)="setPatient('id', $event)" />
       </label>
-      <label class="col-span-6 sm:col-span-2">
+      <label class="col-span-3 sm:col-span-2">
         <span class="label">Phone</span>
         <input type="tel" class="field" [value]="rx.patient.phone" (input)="setPatient('phone', $event)" />
       </label>
+      <p id="age-hint" class="hint col-span-6" aria-live="polite">
+        @if (dobInvalid()) { <span class="text-danger-foreground">Date of birth is after the prescription date.</span> }
+        @else if (calcAge()) { Age on the prescription date: <b>{{ calcAge() }}</b> (from date of birth). Clear the date of birth to type an age instead. }
+        @else { Enter a date of birth to calculate age in years, months and days, or type the age. }
+        @if (rx.rxNo) { <span class="ml-1">· Rx No <b class="font-mono">{{ rx.rxNo }}</b></span> }
+      </p>
     </div>
+  </fieldset>
+
+  <!-- Vitals -->
+  <fieldset class="card">
+    <legend class="card-title">Vitals <span class="font-normal normal-case tracking-normal text-muted-foreground">— only filled values print</span></legend>
+    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <label><span class="label">Weight (kg)</span>
+        <input class="field" inputmode="decimal" [value]="rx.vitals.weightKg" (input)="setVital('weightKg', $event)" placeholder="10.4" /></label>
+      <label><span class="label">Height (cm)</span>
+        <input class="field" inputmode="decimal" [value]="rx.vitals.heightCm" (input)="setVital('heightCm', $event)" placeholder="85" /></label>
+      <div><span class="label">BMI (kg/m²)</span><output class="field bg-muted" aria-live="polite">{{ bmi() ?? '—' }}</output></div>
+      <div><span class="label">BSA (m², Mosteller)</span><output class="field bg-muted" aria-live="polite">{{ bsa() ?? '—' }}</output></div>
+      <label><span class="label">Temperature</span>
+        <span class="flex gap-1">
+          <input class="field" inputmode="decimal" [value]="rx.vitals.temp" (input)="setVital('temp', $event)" [placeholder]="rx.vitals.tempUnit === 'C' ? '37.8' : '100'" />
+          <select class="field !w-16" aria-label="Temperature unit" [value]="rx.vitals.tempUnit" (change)="store.setVital('tempUnit', valueOf($event) === 'C' ? 'C' : 'F')">
+            <option value="F">°F</option><option value="C">°C</option>
+          </select>
+        </span></label>
+      <label><span class="label">BP (mmHg)</span>
+        <span class="flex items-center gap-1">
+          <input class="field" inputmode="numeric" aria-label="Systolic" [value]="rx.vitals.bpSys" (input)="setVital('bpSys', $event)" placeholder="110" />
+          <span aria-hidden="true">/</span>
+          <input class="field" inputmode="numeric" aria-label="Diastolic" [value]="rx.vitals.bpDia" (input)="setVital('bpDia', $event)" placeholder="70" />
+        </span></label>
+      <label><span class="label">SpO₂ (%)</span>
+        <input class="field" inputmode="numeric" [value]="rx.vitals.spo2" (input)="setVital('spo2', $event)" placeholder="98" /></label>
+      <label><span class="label">Pulse (/min)</span>
+        <input class="field" inputmode="numeric" [value]="rx.vitals.pulse" (input)="setVital('pulse', $event)" placeholder="100" /></label>
+      <label><span class="label">Resp. rate (/min)</span>
+        <input class="field" inputmode="numeric" [value]="rx.vitals.resp" (input)="setVital('resp', $event)" placeholder="24" /></label>
+      @if (showOfc()) {
+        <label><span class="label">OFC / head circ. (cm)</span>
+          <input class="field" inputmode="decimal" [value]="rx.vitals.ofcCm" (input)="setVital('ofcCm', $event)" placeholder="48" /></label>
+      }
+    </div>
+    @for (w of vitalWarnings(); track w) { <p class="note-warn mt-2" role="status">{{ w }}</p> }
+  </fieldset>
+
+  <!-- Allergy -->
+  <fieldset class="card">
+    <legend class="card-title">Allergy</legend>
+    <div class="flex flex-wrap items-end gap-3">
+      <label class="min-w-[14rem] flex-1">
+        <span class="label">Drug / food allergies (printed prominently)</span>
+        <input id="allergy" class="field" [value]="rx.allergies" [disabled]="rx.nkda" (input)="setField('allergies', $event)"
+               placeholder="e.g. Penicillin (rash), Sulfa" />
+      </label>
+      <label class="flex items-center gap-2 pb-2 text-sm">
+        <input type="checkbox" class="size-4 accent-primary" [checked]="rx.nkda" (change)="store.setNkda(checked($event))" />
+        No known drug allergy (NKDA)
+      </label>
+    </div>
+    @if (!rx.allergies.trim() && !rx.nkda) {
+      <p class="hint mt-2">Allergy status not recorded yet — enter allergies or tick NKDA.</p>
+    }
   </fieldset>
 
   <!-- Clinical notes -->
@@ -54,15 +119,51 @@
     </div>
   </fieldset>
 
+  <!-- Investigations -->
+  <fieldset class="card">
+    <legend class="card-title">Investigations <span class="font-normal text-muted-foreground">({{ rx.investigations.length }})</span></legend>
+    <div class="mb-2 flex flex-wrap gap-1.5" aria-label="Common investigations">
+      @for (c of investigationChips; track c) { <button type="button" class="chip" (click)="addInvestigation(c)">+ {{ c }}</button> }
+    </div>
+    <ul class="space-y-2">
+      @for (inv of rx.investigations; track inv.id; let i = $index) {
+        <li class="grid grid-cols-12 items-start gap-2">
+          <label class="col-span-12 sm:col-span-5">
+            <span class="sr-only">Investigation {{ i + 1 }}</span>
+            <input class="field" [id]="'inv-name-' + inv.id" [value]="inv.name" placeholder="Test name"
+                   (input)="store.updateInvestigation(inv.id, { name: valueOf($event) })" (keydown.enter)="$event.preventDefault(); addInvestigation()" />
+          </label>
+          <label class="col-span-10 sm:col-span-6">
+            <span class="sr-only">Instruction for investigation {{ i + 1 }}</span>
+            <input class="field" list="inv-instr-list" [value]="inv.instruction" placeholder="Instruction (optional): fasting, before transfusion…"
+                   (input)="store.updateInvestigation(inv.id, { instruction: valueOf($event) })" />
+          </label>
+          <button type="button" class="icon-btn col-span-2 sm:col-span-1 hover:text-danger-foreground" (click)="store.removeInvestigation(inv.id)" [attr.aria-label]="'Remove investigation ' + (i + 1)">✕</button>
+        </li>
+      }
+    </ul>
+    <datalist id="inv-instr-list">@for (c of instructionChips; track c) { <option [value]="c"></option> }</datalist>
+    <button type="button" class="btn mt-2 w-full justify-center" (click)="addInvestigation()">+ Add investigation</button>
+  </fieldset>
+
   <!-- Medicines -->
   <fieldset class="card">
     <legend class="card-title flex w-full items-center justify-between">
-      <span>Medicines <span class="font-normal text-slate-500">({{ rx.medicines.length }})</span></span>
+      <span>Medicines <span class="font-normal text-muted-foreground">({{ rx.medicines.length }})</span></span>
     </legend>
+
+    @if (warnings().length) {
+      <ul class="mb-3 space-y-1" aria-label="Safety warnings" role="status">
+        @for (w of warnings(); track w.message) {
+          <li [class]="w.severity === 'high' ? 'note-danger' : 'note-warn'">⚠ {{ w.message }}</li>
+        }
+        <li class="hint">Warnings are a starter check only (duplicate ingredients, same-class drugs and a short curated interaction list). They never block printing — use your clinical judgement.</li>
+      </ul>
+    }
 
     @if (store.favourites().length) {
       <div class="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Favourite medicines">
-        <span class="text-xs font-medium text-slate-500">★ Quick add:</span>
+        <span class="text-xs font-medium text-muted-foreground">★ Quick add:</span>
         @for (f of store.favourites(); track f) {
           <button type="button" class="chip" (click)="add(f)">{{ f }}</button>
         }
@@ -70,31 +171,55 @@
     }
 
     <datalist id="drug-list">
-      @for (d of store.drugSuggestions(); track d) { <option [value]="d"></option> }
+      @for (d of drugOptions(); track d.value) { <option [value]="d.value">{{ d.label }}</option> }
     </datalist>
     <datalist id="timing-list">@for (t of timingChips; track t) { <option [value]="t"></option> }</datalist>
     <datalist id="duration-list">@for (t of durationChips; track t) { <option [value]="t"></option> }</datalist>
 
     <ol class="space-y-2">
       @for (m of rx.medicines; track m.id; let i = $index, first = $first, last = $last) {
-        <li class="med-row" [class.med-row-active]="activeMed() === m.id" (focusin)="activeMed.set(m.id)">
+        <li class="med-row" [class.med-row-active]="activeMed() === m.id" [class.ring-1]="warnedMeds().has(m.id)" [class.ring-danger-foreground]="warnedMeds().has(m.id)" (focusin)="activeMed.set(m.id)">
           <div class="flex items-start gap-2">
-            <span class="mt-2 w-5 shrink-0 text-right text-sm font-semibold text-slate-400">{{ i + 1 }}</span>
+            <span class="mt-2 w-5 shrink-0 text-right text-sm font-semibold text-muted-foreground">{{ i + 1 }}</span>
             <div class="grid min-w-0 flex-1 grid-cols-12 gap-2">
-              <label class="col-span-12 md:col-span-5">
+              <label class="col-span-12 md:col-span-7">
                 <span class="sr-only">Medicine {{ i + 1 }} name</span>
                 <input class="field font-medium" list="drug-list" autocomplete="off" [id]="'med-name-' + m.id"
-                       placeholder="Tab. Paracetamol 500 mg" [value]="m.name"
-                       (input)="update(m, 'name', valueOf($event))"
-                       (keydown.enter)="next($event, 'med-dose-' + m.id)" />
+                       placeholder="Brand or generic — e.g. Napa, Paracetamol" [value]="m.name"
+                       (focus)="onMedFocus(m)" (input)="onMedName(m, $event)"
+                       (keydown.enter)="next($event, 'med-qty-' + m.id)" />
+              </label>
+              <label class="col-span-12 md:col-span-5">
+                <span class="sr-only">Generic name</span>
+                <input class="field text-sm" [value]="m.generic" placeholder="Generic (auto from drug list)"
+                       (input)="update(m, 'generic', valueOf($event))" />
+              </label>
+              <label class="col-span-3 md:col-span-2">
+                <span class="sr-only">Amount per dose</span>
+                <input class="field text-center" inputmode="decimal" [id]="'med-qty-' + m.id" placeholder="5" [value]="m.qty"
+                       (input)="update(m, 'qty', valueOf($event))" (keydown.enter)="next($event, 'med-dose-' + m.id)" />
               </label>
               <label class="col-span-4 md:col-span-2">
-                <span class="sr-only">Dose</span>
+                <span class="sr-only">Unit</span>
+                <select class="field" [value]="m.unit" (change)="setUnit(m, $event)">
+                  <option value="">unit</option>
+                  @for (u of units; track u) { <option [value]="u">{{ u }}</option> }
+                </select>
+              </label>
+              <label class="col-span-5 md:col-span-2">
+                <span class="sr-only">Route</span>
+                <select class="field" [value]="m.route" (change)="setRoute(m, $event)">
+                  <option value="">route</option>
+                  @for (r of routes; track r) { <option [value]="r">{{ r }}</option> }
+                </select>
+              </label>
+              <label class="col-span-4 md:col-span-2">
+                <span class="sr-only">Dose pattern</span>
                 <input class="field text-center" [id]="'med-dose-' + m.id" placeholder="1+0+1" [value]="m.dose"
                        (input)="update(m, 'dose', valueOf($event))"
                        (keydown.enter)="next($event, 'med-timing-' + m.id)" />
               </label>
-              <label class="col-span-4 md:col-span-3">
+              <label class="col-span-4 md:col-span-2">
                 <span class="sr-only">When</span>
                 <input class="field" list="timing-list" [id]="'med-timing-' + m.id" placeholder="After meal" [value]="m.timing"
                        (input)="update(m, 'timing', valueOf($event))"
@@ -111,31 +236,48 @@
                   @for (c of doseChips; track c) {
                     <button type="button" class="chip" [class.chip-on]="m.dose === c" (click)="update(m, 'dose', c)">{{ c }}</button>
                   }
-                  <span class="mx-1 border-l border-slate-300 dark:border-slate-600"></span>
+                  <span class="mx-1 border-l border-border"></span>
                   @for (c of timingChips.slice(0, 3); track c) {
                     <button type="button" class="chip" [class.chip-on]="m.timing === c" (click)="update(m, 'timing', c)">{{ c }}</button>
                   }
-                  <span class="mx-1 border-l border-slate-300 dark:border-slate-600"></span>
+                  <span class="mx-1 border-l border-border"></span>
                   @for (c of durationChips.slice(1, 5); track c) {
                     <button type="button" class="chip" [class.chip-on]="m.duration === c" (click)="update(m, 'duration', c)">{{ c }}</button>
                   }
                 </div>
+                <div class="col-span-12 flex flex-wrap gap-1" role="group" [attr.aria-label]="'Instructions for medicine ' + (i + 1)">
+                  @for (c of noteChips; track c) {
+                    <button type="button" class="chip" [class.chip-on]="m.chips.includes(c)" [attr.aria-pressed]="m.chips.includes(c)"
+                            [title]="bn(c) ? 'Prints in Bangla as: ' + bn(c) : ''" (click)="store.toggleChip(m.id, c)">{{ c }}</button>
+                  }
+                </div>
                 <label class="col-span-12">
                   <span class="sr-only">Note</span>
-                  <input class="field text-sm" placeholder="Note (optional): e.g. dissolve in water, avoid driving"
+                  <input class="field text-sm" placeholder="Note (optional): e.g. mix with 5 ml water, avoid driving"
                          [value]="m.note" (input)="update(m, 'note', valueOf($event))" />
                 </label>
+                @if (m.name.trim() && m.generic.trim() && drugs.status() === 'ready' && !isInDb(m)) {
+                  <div class="col-span-12"><button type="button" class="chip" (click)="saveToMyDrugs(m)">＋ Save to my drug list</button></div>
+                }
+                @if (doseRef(m); as ref) {
+                  <aside class="note-info col-span-12" [attr.aria-label]="'Dose reference for ' + ref.generic">
+                    <div class="font-semibold">Dose reference — {{ ref.generic }} <span class="font-normal">(doctor must confirm; never auto-filled)</span></div>
+                    <div>{{ ref.formula }}</div>
+                    @for (l of ref.lines; track l) { <div class="font-mono text-xs">{{ l }}</div> }
+                    @if (ref.note) { <div class="text-xs italic">{{ ref.note }}</div> }
+                  </aside>
+                }
               }
             </div>
             <div class="flex shrink-0 flex-col">
               <button type="button" class="icon-btn" [disabled]="first" (click)="store.moveMedicine(m.id, -1)" [attr.aria-label]="'Move medicine ' + (i + 1) + ' up'">↑</button>
               <button type="button" class="icon-btn" [disabled]="last" (click)="store.moveMedicine(m.id, 1)" [attr.aria-label]="'Move medicine ' + (i + 1) + ' down'">↓</button>
-              <button type="button" class="icon-btn hover:text-red-600" (click)="store.removeMedicine(m.id)" [attr.aria-label]="'Remove medicine ' + (i + 1)">✕</button>
+              <button type="button" class="icon-btn hover:text-danger-foreground" (click)="store.removeMedicine(m.id)" [attr.aria-label]="'Remove medicine ' + (i + 1)">✕</button>
             </div>
           </div>
         </li>
       } @empty {
-        <li class="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500 dark:border-slate-600">
+        <li class="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">
           No medicines yet. Add one, use a ★ favourite, or apply a template.
         </li>
       }
@@ -143,9 +285,11 @@
     <button id="add-medicine" type="button" class="btn mt-3 w-full justify-center" (click)="add()">
       + Add medicine <kbd class="kbd">Ctrl</kbd><kbd class="kbd">Enter</kbd>
     </button>
+    @if (drugs.status() === 'loading') { <p class="hint mt-2">Loading drug list…</p> }
+    @if (drugs.status() === 'error') { <p class="hint mt-2">Drug list could not be loaded (offline?). You can still type medicines freely.</p> }
   </fieldset>
 
-  <!-- Advice & follow-up -->
+  <!-- Advice, other instructions & follow-up -->
   <fieldset class="card">
     <legend class="card-title">Advice &amp; follow-up</legend>
     <label class="block">
@@ -154,14 +298,28 @@
                 [value]="rx.advice" (input)="setField('advice', $event)"></textarea>
     </label>
     <label class="mt-2 block">
-      <span class="label">Follow-up</span>
-      <input class="field" [value]="rx.followUp" (input)="setField('followUp', $event)" placeholder="After 7 days / with reports" />
+      <span class="label">Other instructions <span class="font-normal">(plans such as a transfusion schedule)</span></span>
+      <textarea class="field resize-y" rows="2" placeholder="Blood transfusion every 3–4 weeks to keep Hb ≥ 9 g/dl…"
+                [value]="rx.otherInstructions" (input)="setField('otherInstructions', $event)"></textarea>
     </label>
+    <div class="mt-2 grid gap-2 sm:grid-cols-[1fr_auto]">
+      <label class="block">
+        <span class="label">Follow-up</span>
+        <input class="field" [value]="rx.followUp" (input)="setField('followUp', $event)" placeholder="After 7 days / with reports" />
+      </label>
+      <label class="block">
+        <span class="label">Next visit date</span>
+        <input type="date" class="field" [value]="rx.nextVisit" [min]="rx.date" (input)="setField('nextVisit', $event)" />
+      </label>
+    </div>
     <div class="mt-2 flex flex-wrap gap-1.5">
       @for (d of [3, 7, 14, 30]; track d) {
         <button type="button" class="chip" (click)="setFollowUpDays(d)">+{{ d }} days</button>
       }
       <button type="button" class="chip" (click)="store.setField('followUp', 'With investigation reports')">With reports</button>
     </div>
+    <p class="hint mt-2">
+      The next-visit date prints in the footer ({{ settings.print().nextVisitInFooter ? 'on' : 'off' }} — change in Settings → Print).
+    </p>
   </fieldset>
 </form>

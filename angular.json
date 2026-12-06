@@ -17,6 +17,14 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "src/main.ts",
+            "allowedCommonJsDependencies": [
+              "html2canvas",
+              "canvg",
+              "core-js",
+              "raf",
+              "rgbcolor",
+              "dompurify"
+            ],
             "tsConfig": "tsconfig.app.json",
             "assets": [
               {
@@ -25,6 +33,8 @@
               }
             ],
             "styles": [
+              "node_modules/@fontsource/noto-sans-bengali/bengali-400.css",
+              "node_modules/@fontsource/noto-sans-bengali/bengali-700.css",
               "src/styles.css"
             ]
           },
@@ -66,6 +76,15 @@
         },
         "test": {
           "builder": "@angular/build:unit-test"
+        },
+        "lint": {
+          "builder": "@angular-eslint/builder:lint",
+          "options": {
+            "lintFilePatterns": [
+              "src/**/*.ts",
+              "src/**/*.html"
+            ]
+          }
         }
       }
     }

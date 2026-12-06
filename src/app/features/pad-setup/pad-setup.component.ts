@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import {
   Insets, Letterhead, PAPER_PRESETS, PadProfile, createPad, padGeometry, presetFor,
 } from '../../core/pad.model';
 import { PadStore } from '../../core/pad.store';
 import { PrintService } from '../../core/print.service';
-import { emptyRx } from '../../core/rx.model';
+import { emptyMedicine, emptyRx } from '../../core/rx.model';
+import { SettingsStore } from '../../core/settings.store';
 import { LengthUnit, calibrationFactor, fromMm, toMm } from '../../core/units';
 import { PadSheetComponent } from '../sheet/pad-sheet.component';
 import { valueOf } from '../editor/rx-editor.component';
@@ -18,9 +19,10 @@ export type SetupStep = 'size' | 'layout' | 'letterhead' | 'calibrate';
   imports: [PadSheetComponent],
   templateUrl: './pad-setup.component.html',
 })
-export class PadSetupComponent {
+export class PadSetupComponent implements OnInit {
   private readonly store = inject(PadStore);
   private readonly printer = inject(PrintService);
+  readonly settings = inject(SettingsStore);
 
   /** Edit this pad, or create a new one when null. */
   readonly source = input<PadProfile | null>(null);
@@ -42,13 +44,15 @@ export class PadSetupComponent {
   readonly landscape = computed(() => this.draft().widthMm > this.draft().heightMm);
   readonly sampleRx = (() => {
     const rx = emptyRx();
-    rx.patient = { name: 'Sample Patient', age: '35 y', sex: 'F', weight: '58 kg', phone: '', id: '' };
+    rx.patient = { ...rx.patient, name: 'Sample Patient', age: '35 y', sex: 'F' };
+    rx.vitals = { ...rx.vitals, weightKg: '58', bpSys: '110', bpDia: '70' };
+    rx.rxNo = 'ABC-000000-001';
     rx.complaints = 'Fever 3 days\nHeadache';
     rx.examination = 'Temp 101°F\nBP 110/70';
     rx.diagnosis = 'Viral fever';
     rx.medicines = [
-      { id: 'a', name: 'Tab. Paracetamol 500 mg', dose: '1+1+1', timing: 'After meal', duration: '5 days', note: '' },
-      { id: 'b', name: 'Tab. Cetirizine 10 mg', dose: '0+0+1', timing: '', duration: '7 days', note: '' },
+      emptyMedicine({ id: 'a', name: 'Tab. Paracetamol 500 mg', dose: '1+1+1', timing: 'After meal', duration: '5 days' }),
+      emptyMedicine({ id: 'b', name: 'Tab. Cetirizine 10 mg', dose: '0+0+1', duration: '7 days' }),
     ];
     rx.advice = 'Plenty of fluids and rest';
     return rx;

@@ -13,7 +13,7 @@ function initialState(): PadState {
     const activeId = pads.some((p) => p.id === saved.activeId) ? saved.activeId : pads[0].id;
     return { pads, activeId };
   }
-  const pad = createPad({ name: 'My A5 pad' });
+  const pad = createPad({ name: 'My A4 pad' });
   return { pads: [pad], activeId: pad.id };
 }
 
@@ -56,6 +56,18 @@ export class PadStore {
     const copy = { ...structuredClone(src), id: newId('pad'), name: `${src.name} (copy)` };
     this.save(copy);
     return copy;
+  }
+
+  /** Used by backup import. */
+  replaceAll(state: { pads: PadProfile[]; activeId: string }): void {
+    const pads = state.pads.map((p) => createPad(p));
+    if (!pads.length) return;
+    this.state.set({ pads, activeId: pads.some((p) => p.id === state.activeId) ? state.activeId : pads[0].id });
+  }
+
+  /** Snapshot for backup export. */
+  snapshot(): { pads: PadProfile[]; activeId: string } {
+    return structuredClone(this.state());
   }
 
   remove(id: string): void {

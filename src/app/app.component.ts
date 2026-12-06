@@ -1,7 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { PadProfile } from './core/pad.model';
 import { PadStore } from './core/pad.store';
+import { PdfService, pdfFileName } from './core/pdf.service';
 import { PrintService } from './core/print.service';
+import { storageProblem } from './core/storage';
 import { RxStore } from './core/rx.store';
 import { ThemeService } from './core/theme.service';
 import { RxEditorComponent, valueOf } from './features/editor/rx-editor.component';
@@ -10,15 +12,16 @@ import { PadSetupComponent } from './features/pad-setup/pad-setup.component';
 import { PreviewPaneComponent } from './features/preview/preview-pane.component';
 import { CalibrationSheetComponent } from './features/sheet/calibration-sheet.component';
 import { PadSheetComponent } from './features/sheet/pad-sheet.component';
+import { SettingsPanelComponent } from './features/settings/settings-panel.component';
 
-type Panel = null | 'setup' | 'library' | 'help';
+type Panel = null | 'setup' | 'library' | 'help' | 'settings';
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RxEditorComponent, PreviewPaneComponent, PadSetupComponent, LibraryPanelComponent,
-    PadSheetComponent, CalibrationSheetComponent,
+    PadSheetComponent, CalibrationSheetComponent, SettingsPanelComponent,
   ],
   templateUrl: './app.component.html',
   host: { '(document:keydown)': 'onKey($event)' },
@@ -28,13 +31,16 @@ export class AppComponent {
   readonly rx = inject(RxStore);
   readonly theme = inject(ThemeService);
   readonly printer = inject(PrintService);
+  readonly pdf = inject(PdfService);
+  readonly storageProblem = storageProblem;
 
   readonly panel = signal<Panel>(null);
   /** Pad passed to the setup wizard (null = new pad). */
   readonly editing = signal<PadProfile | null>(null);
   /** Small screens show one pane at a time. */
   readonly mobileView = signal<'write' | 'preview'>('write');
-  readonly printPad = computed(() => this.printer.pad() ?? this.pads.active());
+  readonly printPad = computed(() =>
+    this.printer.mode() === 'calibration' ? (this.printer.pad() ?? this.pads.active()) : this.pads.active());
   readonly savedLabel = computed(() => {
     const t = this.rx.lastSaved();
     return t ? `Draft saved ${new Date(t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : '';
@@ -46,9 +52,16 @@ export class AppComponent {
     ['Alt + N', 'New prescription'],
     ['Alt + L', 'Templates & recent'],
     ['Alt + S', 'Pad setup'],
+    ['Alt + ,', 'Settings (doctor, print, backup)'],
     ['Alt + D', 'Toggle dark mode'],
     ['Esc', 'Close panel'],
   ];
+
+  constructor() {
+    // Keep the @page size in sync with the pad at all times, so even the browser's own
+    // File → Print (not just our button) prints at the exact pad size.
+    effect(() => this.printer.applyPageRule(this.printPad()));
+  }
 
   openSetup(pad: PadProfile | null): void {
     this.editing.set(pad);
@@ -68,6 +81,18 @@ export class AppComponent {
   print(): void {
     this.printer.print(this.pads.active(), 'rx');
     this.rx.archive();
+  }
+
+  /** One-click PDF of every page at the pad's exact size. */
+  async exportPdf(): Promise<void> {
+    const pad = this.pads.active();
+    this.printer.mode.set('rx');
+    this.printer.pad.set(pad);
+    const rx = this.rx.rx();
+    // Let the print sheet render with the active pad before capturing it.
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const blob = await this.pdf.export(pad, pdfFileName(rx.rxNo, rx.patient.name));
+    if (blob) this.rx.archive();
   }
 
   newRx(): void {
@@ -94,6 +119,7 @@ export class AppComponent {
         KeyL: () => this.panel.set('library'),
         KeyS: () => this.openSetup(this.pads.active()),
         KeyD: () => this.theme.toggle(),
+        Comma: () => this.panel.set('settings'),
       };
       if (actions[code]) {
         e.preventDefault();

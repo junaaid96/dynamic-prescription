@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Vitals (weight, height, BMI, BSA, temperature, BP, SpO₂, pulse, RR, OFC), date of birth with
+  age in years/months/days, patient ID and sex, allergies with NKDA.
+- Investigations as a list with instructions, "Other instructions", next visit in the footer.
+- Dose units, routes and per-medicine note chips.
+- Brand ↔ generic drug database (DGDA register via BDMedData, CC0), custom drugs, a
+  weight-based dose reference, duplicate-ingredient, interaction and allergy warnings.
+- Doctor profile separate from pads; signature and stamp images.
+- Multi-page prescriptions with repeating header, patient line and footer, "Page X of Y" and Rx numbers.
+- Bangla labels, dates and numerals with a self-hosted Noto Sans Bengali font.
+- One-click PDF at the exact pad size and an optional QR code (local verification).
+- Versioned JSON backup with validation and merge/replace import; storage meter.
+- ESLint (`npm run lint`).
+
+### Changed
+
+- New pads default to A4 (existing pads are unchanged).
+- Storage moved to a versioned schema (v3) with a non-destructive migration.
+- The `@page` size now follows the active pad at all times.
+
 ## [1.0.0] - 2026-10-30
 
 ### Added

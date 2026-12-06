@@ -16,6 +16,14 @@ export class PrintService {
   /** Pad being printed (may be an unsaved draft from the setup wizard). */
   readonly pad = signal<PadProfile | null>(null);
 
+  constructor() {
+    // After a calibration test print, go back to printing prescriptions.
+    this.doc.defaultView?.addEventListener('afterprint', () => {
+      this.mode.set('rx');
+      this.pad.set(null);
+    });
+  }
+
   print(pad: PadProfile, mode: PrintMode = 'rx'): void {
     this.mode.set(mode);
     this.pad.set(pad);

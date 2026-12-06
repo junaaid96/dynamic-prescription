@@ -5,10 +5,18 @@ import { PadStore } from './pad.store';
 describe('PadStore', () => {
   beforeEach(() => localStorage.clear());
 
-  it('starts with one default pad', () => {
+  it('starts new users with one A4 pad', () => {
     const store = TestBed.inject(PadStore);
     expect(store.pads().length).toBe(1);
-    expect(store.active().widthMm).toBe(148);
+    expect(store.active().widthMm).toBe(210);
+    expect(store.active().heightMm).toBe(297);
+  });
+
+  it('keeps an existing saved A5 pad untouched', () => {
+    const a5 = createPad({ id: 'pad_old', name: 'Old A5', widthMm: 148, heightMm: 210, headerMm: 38 });
+    localStorage.setItem('rx.pads.v2', JSON.stringify({ pads: [a5], activeId: 'pad_old' }));
+    const store = TestBed.inject(PadStore);
+    expect(store.active()).toMatchObject({ id: 'pad_old', widthMm: 148, heightMm: 210, headerMm: 38 });
   });
 
   it('saves, selects, duplicates and removes pads', () => {

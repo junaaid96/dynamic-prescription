@@ -4,8 +4,20 @@
   <!-- Top bar -->
   <header class="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white/90 px-3 py-2 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90 sm:px-4">
     <div class="mr-2 flex items-center gap-2">
-      <span class="grid size-8 place-items-center rounded-lg bg-teal-600 font-serif text-lg font-bold italic text-white" aria-hidden="true">℞</span>
-      <h1 class="hidden text-base font-semibold sm:block">Prescription Pad</h1>
+      <span class="grid size-8 place-items-center rounded-lg bg-primary font-serif text-lg font-bold italic text-primary-foreground" aria-hidden="true">℞</span>
+      <div class="flex min-w-0 flex-col leading-tight">
+        <h1 class="text-sm font-semibold sm:text-base">Prescription Pad</h1>
+        <a class="credit group inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] leading-4 text-muted-foreground opacity-[0.55] transition-opacity hover:opacity-100 focus-visible:opacity-100"
+           href="https://junaidul.pro.bd/codejborg" target="_blank" rel="noopener noreferrer"
+           aria-label="Developed by CodeJBorg (opens in a new tab)">
+          <svg class="size-3 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m18 16 4-4-4-4" /><path d="m6 8-4 4 4 4" /><path d="m14.5 4-5 16" />
+          </svg>
+          <span>Developed by</span>
+          <span><span class="text-primary">&lt;</span><span class="font-bold text-foreground">CodeJBorg</span><span class="text-primary"> /&gt;</span></span>
+        </a>
+      </div>
     </div>
 
     <label class="flex items-center gap-1.5 text-sm">
@@ -15,17 +27,24 @@
         <option value="__new">+ New pad…</option>
       </select>
     </label>
-    <button type="button" class="btn" (click)="openSetup(pads.active())" title="Pad setup (Alt+S)">⚙ Setup</button>
+    <button type="button" class="btn" (click)="openSetup(pads.active())" title="Pad setup (Alt+S)">▭ Pad setup</button>
 
     <span class="ml-auto hidden text-xs text-slate-500 md:inline" aria-live="polite">{{ savedLabel() }}</span>
     <button type="button" class="btn" (click)="newRx()" title="New prescription (Alt+N)">＋ New</button>
     <button type="button" class="btn" (click)="panel.set('library')" title="Templates & recent (Alt+L)">☰ Library</button>
+    <button type="button" class="btn" (click)="panel.set('settings')" title="Doctor, print, signature, drugs, backup (Alt+,)">⚙ Settings</button>
     <button type="button" class="icon-btn" (click)="theme.toggle()" [attr.aria-label]="theme.theme() === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'">
       {{ theme.theme() === 'dark' ? '☀' : '☾' }}
     </button>
     <button type="button" class="icon-btn" (click)="panel.set('help')" aria-label="Keyboard shortcuts">?</button>
-    <button type="button" class="btn btn-primary" (click)="print()" title="Print / save as PDF (Ctrl+P)">🖨 Print</button>
+    <button type="button" class="btn" id="export-pdf" (click)="exportPdf()" [disabled]="pdf.busy()" title="Download a PDF at the exact pad size">
+      {{ pdf.busy() ? 'Making PDF…' : '⬇ PDF' }}
+    </button>
+    <button type="button" class="btn btn-primary" (click)="print()" title="Print (Ctrl+P)">🖨 Print</button>
   </header>
+
+  @if (storageProblem()) { <p class="note-warn mx-3 mt-2" role="alert">{{ storageProblem() }}</p> }
+  @if (pdf.error()) { <p class="note-danger mx-3 mt-2" role="alert">PDF export failed: {{ pdf.error() }}</p> }
 
   <!-- Mobile pane switch -->
   <div class="seg mx-3 mt-2 lg:hidden" role="tablist" aria-label="View">
@@ -64,6 +83,12 @@
         <app-library-panel (closed)="panel.set(null)" />
       </aside>
     }
+    @case ('settings') {
+      <div role="dialog" aria-modal="true" aria-labelledby="settings-title"
+           class="fixed inset-2 z-50 m-auto max-h-[95dvh] max-w-3xl overflow-hidden rounded-2xl bg-surface shadow-2xl sm:inset-6">
+        <app-settings-panel (closed)="panel.set(null)" />
+      </div>
+    }
     @case ('help') {
       <div role="dialog" aria-modal="true" aria-labelledby="help-title"
            class="fixed inset-x-4 top-20 z-50 mx-auto max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900">
@@ -71,7 +96,7 @@
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           @for (s of shortcuts; track s[0]) { <dt><kbd class="kbd">{{ s[0] }}</kbd></dt><dd>{{ s[1] }}</dd> }
         </dl>
-        <p class="mt-4 text-xs text-slate-500">Tip: in the print dialog pick your pad's paper size, Scale 100% and Margins “None”. Choose “Save as PDF” to export.</p>
+        <p class="mt-4 text-xs text-muted-foreground">Tip: in the print dialog pick your pad's paper size, Scale 100% and Margins “None”. The ⬇ PDF button makes a PDF at the exact pad size in one click.</p>
         <button type="button" class="btn mt-4 w-full justify-center" (click)="panel.set(null)">Close</button>
       </div>
     }
